@@ -35,3 +35,9 @@ backend/.env
 *.njsproj
 *.sln
 *.sw?
+
+backend/data/
+backend/target/
+backend/uploads/*
+!backend/uploads/.keep
+

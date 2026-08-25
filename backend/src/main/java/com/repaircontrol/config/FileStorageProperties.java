@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class FileStorageProperties {
     private String storagePath = "./uploads";
     private long maxPhotoBytes = 10 * 1024 * 1024;
+    private long maxVideoBytes = 50 * 1024 * 1024;
     private int minPhotoCount = 1;
     private int maxPhotoCount = 10;
 
@@ -23,6 +24,14 @@ public class FileStorageProperties {
 
     public void setMaxPhotoBytes(long maxPhotoBytes) {
         this.maxPhotoBytes = maxPhotoBytes;
+    }
+
+    public long getMaxVideoBytes() {
+        return maxVideoBytes;
+    }
+
+    public void setMaxVideoBytes(long maxVideoBytes) {
+        this.maxVideoBytes = maxVideoBytes;
     }
 
     public int getMinPhotoCount() {

@@ -443,6 +443,14 @@ textarea.input {
   background: #e8eee9;
 }
 
+.photo__video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #111;
+}
+
 .photo figcaption,
 .comment,
 .history-list,

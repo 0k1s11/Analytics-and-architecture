@@ -16,7 +16,8 @@ import java.util.UUID;
 
 @Service
 public class FileStorageService {
-    private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png", "webp");
+    private static final Set<String> ALLOWED_PHOTO_EXT = Set.of("jpg", "jpeg", "png", "webp");
+    private static final Set<String> ALLOWED_VIDEO_EXT = Set.of("mp4", "webm");
 
     private final FileStorageProperties properties;
 
@@ -29,16 +30,42 @@ public class FileStorageService {
             throw new ApiException("VALIDATION_ERROR", "Файл не передан", HttpStatus.BAD_REQUEST);
         }
         if (file.getSize() > properties.getMaxPhotoBytes()) {
-            throw new ApiException("FILE_TOO_LARGE", "Файл больше 10 МБ", HttpStatus.PAYLOAD_TOO_LARGE);
+            throw new ApiException("FILE_TOO_LARGE", "Фото больше 10 МБ", HttpStatus.PAYLOAD_TOO_LARGE);
         }
 
         String originalName = file.getOriginalFilename() == null ? "photo" : file.getOriginalFilename();
         String ext = extension(originalName);
-        if (!ALLOWED_EXT.contains(ext)) {
+        if (!ALLOWED_PHOTO_EXT.contains(ext)) {
             throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Допустимы только JPG, PNG, WebP", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         }
 
-        String mime = detectMime(file, ext);
+        String mime = detectPhotoMime(file);
+        return store(file, originalName, ext, mime);
+    }
+
+    public StoredFile storeVideo(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ApiException("VALIDATION_ERROR", "Видео не передано", HttpStatus.BAD_REQUEST);
+        }
+        if (file.getSize() > properties.getMaxVideoBytes()) {
+            throw new ApiException("FILE_TOO_LARGE", "Видео больше 50 МБ", HttpStatus.PAYLOAD_TOO_LARGE);
+        }
+
+        String originalName = file.getOriginalFilename() == null ? "video" : file.getOriginalFilename();
+        String ext = extension(originalName);
+        if (!ALLOWED_VIDEO_EXT.contains(ext)) {
+            throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Допустимы только MP4 и WebM", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        }
+
+        String mime = detectVideoMime(file, ext);
+        return store(file, originalName, ext, mime);
+    }
+
+    public Path resolveStored(String filePath) {
+        return Path.of(filePath);
+    }
+
+    private StoredFile store(MultipartFile file, String originalName, String ext, String mime) {
         String storedName = UUID.randomUUID() + "." + ext;
         Path dir = Path.of(properties.getStoragePath()).toAbsolutePath().normalize();
         try {
@@ -51,11 +78,7 @@ public class FileStorageService {
         }
     }
 
-    public Path resolveStored(String filePath) {
-        return Path.of(filePath);
-    }
-
-    private String detectMime(MultipartFile file, String ext) {
+    private String detectPhotoMime(MultipartFile file) {
         try (InputStream in = file.getInputStream()) {
             byte[] header = in.readNBytes(12);
             if (isJpeg(header)) {
@@ -71,6 +94,21 @@ public class FileStorageService {
             throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Не удалось прочитать файл", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         }
         throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Файл не является допустимым изображением", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    private String detectVideoMime(MultipartFile file, String ext) {
+        try (InputStream in = file.getInputStream()) {
+            byte[] header = in.readNBytes(12);
+            if ("webm".equals(ext) && isWebm(header)) {
+                return "video/webm";
+            }
+            if ("mp4".equals(ext) && isMp4(header)) {
+                return "video/mp4";
+            }
+        } catch (IOException ex) {
+            throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Не удалось прочитать видео", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        }
+        throw new ApiException("UNSUPPORTED_MEDIA_TYPE", "Файл не является допустимым видео", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     }
 
     private static boolean isJpeg(byte[] header) {
@@ -90,6 +128,22 @@ public class FileStorageService {
         String riff = new String(header, 0, 4);
         String webp = new String(header, 8, 4);
         return "RIFF".equals(riff) && "WEBP".equals(webp);
+    }
+
+    private static boolean isWebm(byte[] header) {
+        return header.length >= 4
+                && header[0] == 0x1A
+                && header[1] == 0x45
+                && header[2] == (byte) 0xDF
+                && header[3] == (byte) 0xA3;
+    }
+
+    private static boolean isMp4(byte[] header) {
+        if (header.length < 8) {
+            return false;
+        }
+        // ISO BMFF: bytes 4..7 often "ftyp"
+        return header[4] == 'f' && header[5] == 't' && header[6] == 'y' && header[7] == 'p';
     }
 
     private static String extension(String name) {

@@ -31,15 +31,26 @@ export async function renderWorkCardPage(objectId, workItemId) {
 
   try {
     const card = await api.getWorkCard(workItemId);
-    await paint(card);
+    let planStart = null;
+    let planEnd = null;
+    try {
+      const object = await api.getObject(objectId);
+      planStart = object.planned_start_date;
+      planEnd = object.planned_end_date;
+    } catch {
+      // план объекта нужен для валидации срока; без него оставим серверную проверку
+    }
+    await paint(card, { planStart, planEnd });
   } catch (err) {
     body.innerHTML = '';
     body.append(errorBlock(err instanceof ApiError ? err.message : 'Карточка не найдена'));
   }
 
-  async function paint(card) {
+  async function paint(card, plan = {}) {
     const pageBody = document.querySelector('.page__body');
     pageBody.innerHTML = '';
+    const planStart = plan.planStart;
+    const planEnd = plan.planEnd;
 
     const me = getUser();
     const isCustomer = card.my_role === ROLE.CUSTOMER;
@@ -128,7 +139,7 @@ export async function renderWorkCardPage(objectId, workItemId) {
     );
 
     if (isAssignee && card.status === STATUS.PLANNED) {
-      pageBody.append(renderEditForm(card));
+      pageBody.append(renderEditForm(card, planStart, planEnd));
     }
 
     if (isAssignee && card.status === STATUS.IN_PROGRESS) {
@@ -144,9 +155,15 @@ export async function renderWorkCardPage(objectId, workItemId) {
     pageBody.append(renderHistory(card));
   }
 
-  function renderEditForm(card) {
+  function renderEditForm(card, planStart, planEnd) {
     const form = el('form', { className: 'panel form' }, [
       el('h2', { className: 'section-title', text: 'Редактирование (только PLANNED)' }),
+      planStart && planEnd
+        ? el('p', {
+            className: 'muted',
+            text: `Срок должен быть внутри плана объекта: ${formatDate(planStart)} — ${formatDate(planEnd)}`,
+          })
+        : null,
       field({ label: 'Название', name: 'title', value: card.title, required: true }),
       field({
         label: 'Описание',
@@ -173,11 +190,26 @@ export async function renderWorkCardPage(objectId, workItemId) {
       el('div', { className: 'form__feedback' }),
     ]);
 
+    const deadlineInput = form.querySelector('input[name="deadline"]');
+    if (planStart) deadlineInput.min = planStart;
+    if (planEnd) deadlineInput.max = planEnd;
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const feedback = form.querySelector('.form__feedback');
       feedback.innerHTML = '';
       const data = Object.fromEntries(new FormData(form).entries());
+      if (
+        (planStart && data.deadline < planStart) ||
+        (planEnd && data.deadline > planEnd)
+      ) {
+        feedback.append(
+          errorBlock(
+            `Срок должен быть внутри плана объекта: ${formatDate(planStart)} — ${formatDate(planEnd)}`,
+          ),
+        );
+        return;
+      }
       try {
         await api.updateWorkCard(card.id, {
           title: data.title,
@@ -199,13 +231,19 @@ export async function renderWorkCardPage(objectId, workItemId) {
       el('h2', { className: 'section-title', text: 'Отправить на проверку' }),
       el('p', {
         className: 'muted',
-        text: 'Обязательно 1–10 новых фото (JPG/PNG/WebP, до 10 МБ). Это техническая сдача, не создаёт долг.',
+        text: 'Обязательно 1–10 фото (JPG/PNG/WebP, до 10 МБ). Видео опционально: 1 файл MP4/WebM до 50 МБ.',
       }),
       field({
         label: 'Фотографии',
         name: 'files',
         type: 'file',
         required: true,
+      }),
+      field({
+        label: 'Видео (необязательно)',
+        name: 'video',
+        type: 'file',
+        hint: 'Не больше 1 файла',
       }),
       el('div', { className: 'form__actions' }, [
         button('Отправить результат', { type: 'submit' }),
@@ -216,18 +254,29 @@ export async function renderWorkCardPage(objectId, workItemId) {
     const fileInput = form.querySelector('input[name="files"]');
     fileInput.multiple = true;
     fileInput.accept = 'image/jpeg,image/png,image/webp';
+    const videoInput = form.querySelector('input[name="video"]');
+    videoInput.accept = 'video/mp4,video/webm';
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const feedback = form.querySelector('.form__feedback');
       feedback.innerHTML = '';
       const files = fileInput.files;
+      const video = videoInput.files?.[0] || null;
       if (!files?.length) {
         feedback.append(errorBlock('Прикрепите хотя бы одно фото'));
         return;
       }
+      if (files.length > 10) {
+        feedback.append(errorBlock('Можно не больше 10 фото'));
+        return;
+      }
+      if (video && video.size > 50 * 1024 * 1024) {
+        feedback.append(errorBlock('Видео больше 50 МБ'));
+        return;
+      }
       try {
-        await api.submitWork(card.id, files);
+        await api.submitWork(card.id, files, video);
         await reload();
       } catch (err) {
         feedback.append(errorBlock(err.message));
@@ -287,6 +336,35 @@ export async function renderWorkCardPage(objectId, workItemId) {
       const grid = el('div', { className: 'photo-grid' });
 
       (submission.media || []).forEach((media) => {
+        const isVideo =
+          String(media.mime_type || '').startsWith('video/') ||
+          media.file_type === 'VIDEO';
+
+        if (isVideo) {
+          const video = el('video', {
+            className: 'photo__video',
+            controls: true,
+            preload: 'metadata',
+          });
+          if (media.preview_url) video.src = media.preview_url;
+          grid.append(
+            el('figure', { className: 'photo photo--video' }, [
+              video,
+              el('figcaption', { text: media.file_name || 'video' }),
+            ]),
+          );
+          if (!media.preview_url && media.id) {
+            api.getMediaObjectUrl(media.id)
+              .then((url) => {
+                if (url) video.src = url;
+              })
+              .catch(() => {
+                // ignore
+              });
+          }
+          return;
+        }
+
         const img = el('img', {
           src: media.preview_url || '',
           alt: media.file_name || 'Фото',
@@ -413,6 +491,15 @@ export async function renderWorkCardPage(objectId, workItemId) {
 
   async function reload() {
     const fresh = await api.getWorkCard(workItemId);
-    await paint(fresh);
+    let planStart = null;
+    let planEnd = null;
+    try {
+      const object = await api.getObject(objectId);
+      planStart = object.planned_start_date;
+      planEnd = object.planned_end_date;
+    } catch {
+      // ignore
+    }
+    await paint(fresh, { planStart, planEnd });
   }
 }

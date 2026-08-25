@@ -56,9 +56,11 @@ public class WorkCardController {
     public SubmissionResponse submit(
             @PathVariable Long id,
             @Parameter(description = "Фото результата, 1–10 файлов JPG/PNG/WebP")
-            @RequestPart("files") List<MultipartFile> files
+            @RequestPart("files") List<MultipartFile> files,
+            @Parameter(description = "Опционально 1 видео MP4/WebM до 50 МБ")
+            @RequestPart(value = "video", required = false) MultipartFile video
     ) {
-        return workCardService.submit(CurrentUser.require().getId(), id, files);
+        return workCardService.submit(CurrentUser.require().getId(), id, files, video);
     }
 
     @GetMapping("/{id}/comments")

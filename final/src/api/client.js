@@ -218,10 +218,11 @@ export const api = {
   returnToRework: (id, comment) =>
     USE_MOCK ? callMock('returnToRework', id, comment) : transition(id, 'REWORK', comment),
 
-  submitWork: async (id, files) => {
-    if (USE_MOCK) return callMock('submitWork', id, files);
+  submitWork: async (id, files, video = null) => {
+    if (USE_MOCK) return callMock('submitWork', id, files, video);
     const formData = new FormData();
     [...files].forEach((file) => formData.append('files', file));
+    if (video) formData.append('video', video);
     await realRequest(`/api/work-cards/${id}/submissions`, { method: 'POST', formData });
     return api.getWorkCard(id);
   },

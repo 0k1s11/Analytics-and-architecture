@@ -59,31 +59,48 @@ function enrichWorkCard(card) {
   };
 }
 
-function readFilesAsMedia(files) {
+function readFilesAsMedia(files, { kind = 'PHOTO' } = {}) {
   const list = [...(files || [])];
   return Promise.all(
     list.map(
       (file) =>
         new Promise((resolve, reject) => {
-          const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-          if (!allowed.includes(file.type)) {
-            reject(
-              new ApiError('Допустимы только JPG/PNG/WebP', {
-                status: 422,
-                code: 'VALIDATION',
-              }),
-            );
-            return;
-          }
-          if (file.size > 10 * 1024 * 1024) {
-            reject(new ApiError('Файл больше 10 МБ', { status: 422, code: 'VALIDATION' }));
-            return;
+          if (kind === 'PHOTO') {
+            const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!allowed.includes(file.type)) {
+              reject(
+                new ApiError('Допустимы только JPG/PNG/WebP', {
+                  status: 422,
+                  code: 'VALIDATION',
+                }),
+              );
+              return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+              reject(new ApiError('Фото больше 10 МБ', { status: 422, code: 'VALIDATION' }));
+              return;
+            }
+          } else {
+            const allowed = ['video/mp4', 'video/webm'];
+            if (!allowed.includes(file.type)) {
+              reject(
+                new ApiError('Допустимы только MP4/WebM', {
+                  status: 422,
+                  code: 'VALIDATION',
+                }),
+              );
+              return;
+            }
+            if (file.size > 50 * 1024 * 1024) {
+              reject(new ApiError('Видео больше 50 МБ', { status: 422, code: 'VALIDATION' }));
+              return;
+            }
           }
           const reader = new FileReader();
           reader.onload = () => {
             resolve({
               id: nextId('media'),
-              file_type: 'PHOTO',
+              file_type: kind,
               file_name: file.name,
               mime_type: file.type,
               file_size: file.size,
@@ -97,6 +114,19 @@ function readFilesAsMedia(files) {
         }),
     ),
   );
+}
+
+function assertDeadlineInPlan(objectId, deadline) {
+  const object = getDb().objects.find((o) => o.id === Number(objectId));
+  if (!object || !deadline) return;
+  const start = object.planned_start_date;
+  const end = object.planned_end_date;
+  if (deadline < start || deadline > end) {
+    throw new ApiError(
+      `Срок карточки должен быть внутри плана объекта: ${start} — ${end}`,
+      { status: 422, code: 'VALIDATION' },
+    );
+  }
 }
 
 export async function login({ email, password }) {
@@ -288,6 +318,7 @@ export async function createWorkCard(objectId, payload) {
   if (Number(price) <= 0) {
     throw new ApiError('Стоимость должна быть больше 0', { status: 422, code: 'VALIDATION' });
   }
+  assertDeadlineInPlan(objectId, deadline);
 
   const card = {
     id: nextId('workCard'),
@@ -369,7 +400,10 @@ export async function updateWorkCard(id, payload) {
     }
     card.price = Number(payload.price);
   }
-  if (payload.deadline !== undefined) card.deadline = payload.deadline;
+  if (payload.deadline !== undefined) {
+    assertDeadlineInPlan(card.object_id, payload.deadline);
+    card.deadline = payload.deadline;
+  }
   card.updated_at = now();
   return enrichWorkCard(card);
 }
@@ -395,7 +429,7 @@ export async function startWork(id) {
   return enrichWorkCard(card);
 }
 
-export async function submitWork(id, files) {
+export async function submitWork(id, files, video = null) {
   await delay(500);
   const user = requireAuth();
   const db = getDb();
@@ -419,7 +453,11 @@ export async function submitWork(id, files) {
     });
   }
 
-  const media = await readFilesAsMedia(fileList);
+  const media = await readFilesAsMedia(fileList, { kind: 'PHOTO' });
+  if (video) {
+    const videos = await readFilesAsMedia([video], { kind: 'VIDEO' });
+    media.push(...videos);
+  }
   const previous = db.submissions.filter((s) => s.work_card_id === card.id);
   const submission = {
     id: nextId('submission'),

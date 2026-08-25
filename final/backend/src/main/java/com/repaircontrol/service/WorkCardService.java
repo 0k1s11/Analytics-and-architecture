@@ -71,8 +71,10 @@ public class WorkCardService {
     public WorkCardResponse create(Long userId, Long objectId, CreateWorkCardRequest request) {
         accessService.requireRole(objectId, userId, ObjectRole.EXECUTOR);
         UserAccount executor = users.findById(userId).orElseThrow();
+        var object = accessService.requireObject(objectId);
+        assertDeadlineInPlan(object.getPlannedStartDate(), object.getPlannedEndDate(), request.deadline());
         WorkCard card = new WorkCard();
-        card.setObject(accessService.requireObject(objectId));
+        card.setObject(object);
         card.setAssignedExecutor(executor);
         card.setTitle(request.title());
         card.setDescription(request.description());
@@ -113,6 +115,11 @@ public class WorkCardService {
             card.setPrice(request.price());
         }
         if (request.deadline() != null) {
+            assertDeadlineInPlan(
+                    card.getObject().getPlannedStartDate(),
+                    card.getObject().getPlannedEndDate(),
+                    request.deadline()
+            );
             card.setDeadline(request.deadline());
         }
         return toCard(card);
@@ -156,7 +163,12 @@ public class WorkCardService {
     }
 
     @Transactional
-    public SubmissionResponse submit(Long userId, Long workCardId, List<MultipartFile> photos) {
+    public SubmissionResponse submit(
+            Long userId,
+            Long workCardId,
+            List<MultipartFile> photos,
+            MultipartFile video
+    ) {
         WorkCard card = accessService.requireWorkCardAccess(workCardId, userId);
         requireAssignee(card, userId);
         StatusMachine.assertAllowed(card.getStatus(), WorkCardStatus.ON_REVIEW);
@@ -179,6 +191,18 @@ public class WorkCardService {
                 continue;
             }
             FileStorageService.StoredFile stored = files.storePhoto(photo);
+            MediaAttachment attachment = new MediaAttachment();
+            attachment.setSubmission(submission);
+            attachment.setFileName(stored.originalName());
+            attachment.setFilePath(stored.path());
+            attachment.setMimeType(stored.mimeType());
+            attachment.setFileSize(stored.size());
+            media.save(attachment);
+            submission.getMedia().add(attachment);
+        }
+
+        if (video != null && !video.isEmpty()) {
+            FileStorageService.StoredFile stored = files.storeVideo(video);
             MediaAttachment attachment = new MediaAttachment();
             attachment.setSubmission(submission);
             attachment.setFileName(stored.originalName());
@@ -236,6 +260,23 @@ public class WorkCardService {
     private void requireAssignee(WorkCard card, Long userId) {
         if (!card.isAssignedTo(userId)) {
             throw new ApiException("FORBIDDEN", "Действие доступно только назначенному исполнителю", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private void assertDeadlineInPlan(
+            java.time.LocalDate planStart,
+            java.time.LocalDate planEnd,
+            java.time.LocalDate deadline
+    ) {
+        if (deadline == null || planStart == null || planEnd == null) {
+            return;
+        }
+        if (deadline.isBefore(planStart) || deadline.isAfter(planEnd)) {
+            throw new ApiException(
+                    "VALIDATION_ERROR",
+                    "Срок карточки должен быть внутри плана объекта: " + planStart + " — " + planEnd,
+                    HttpStatus.BAD_REQUEST
+            );
         }
     }
 
