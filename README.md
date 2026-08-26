@@ -49,7 +49,7 @@ npm install
 npm run dev
 ```
 
-Открой в браузере: **http://127.0.0.1:5173/**
+Открой в браузере: **http://localhost:5173/**
 
 Vite проксирует `/api` → `http://localhost:8080`.  
 В `.env` должно быть `VITE_USE_MOCK=false`.
