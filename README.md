@@ -138,21 +138,7 @@ Frontend — так же из `final`: `npm run dev`.
 2. Войти исполнителем → создать карточку → начать работу → сдать с фото  
 3. Заказчиком принять / вернуть на доработку → отметить оплату по карточке  
 
-### 7. Тесты
 
-```bat
-cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final\backend
-mvn test
-```
-
-### 8. Частые ошибки
-
-| Ошибка | Что сделать |
-| --- | --- |
-| `Could not read package.json` | Вы не в папке `final`. Сделайте `cd /d` в папку скачанного репозитория, затем в `final` |
-| `Port 8080 was already in use` | Backend уже запущен |
-| `Failed to fetch` / не логинится | Сначала backend, потом frontend |
-| `mvn` / `java` / `node` не найдены | Не установлены или CMD не перезапущен |
 
 ---
 
