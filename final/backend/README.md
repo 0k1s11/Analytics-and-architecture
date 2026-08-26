@@ -20,21 +20,22 @@
 
 Уже создан демо-объект, оба пользователя в нём состоят.
 
-## Как запустить в IntelliJ
+## Как запустить
 
-1. Установи JDK 21 и PostgreSQL 16.
-2. Создай базу `repair_control` (пользователь `postgres`, пароль `postgres`)  
-   либо запусти Docker:
+Полная инструкция для проверяющего: [`../docs/INSTRUKCIYA-PROVERYAYUSHCHEGO.md`](../docs/INSTRUKCIYA-PROVERYAYUSHCHEGO.md).
 
-   `docker compose up -d`
-
-3. В IntelliJ: **File → Open** → эта папка.
-4. Дождись импорта Maven.
-5. Запусти `RepairControlApplication`.
+1. JDK 21 + Maven + PostgreSQL 16 (БД `repair_control`, user/password `postgres`/`postgres`)  
+   или `docker compose up -d`.
+2. `mvn -DskipTests spring-boot:run`  
+   (без Postgres: добавь `"-Dspring-boot.run.profiles=h2"`).
+3. Seed поднимается сам при пустой БД (`DemoDataSeeder`).
+4. Тесты: `mvn test`.
 
 Сервер: http://localhost:8080  
 Swagger: http://localhost:8080/swagger-ui.html  
 Health: http://localhost:8080/actuator/health
+
+IntelliJ: **File → Open** → эта папка → `RepairControlApplication`.
 
 ## Полезные запросы
 

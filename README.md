@@ -1,102 +1,171 @@
 # Ремонт под контролем
 
-Локальный fullstack MVP: **frontend (Vite + vanilla JS)** + **backend (Java 21 / Spring Boot)**.
+Документация проекта разложена по назначению из исходного файла `Аналитика и архитектура.docx`.
 
-- Frontend: корень репозитория
-- Backend: папка `backend/`
+Репозиторий: https://github.com/Ciomant/Analytics-and-architecture
 
 ---
 
-## Что нужно установить один раз
+## Код MVP (3 варианта)
 
-| Программа | Зачем | Как проверить |
+| Папка | Что внутри |
+| --- | --- |
+| `frontend/` | Фронтенд (Vite + vanilla JS) с mock API — исходный вариант UI |
+| `backend/` | Бэкенд (Java 21 / Spring Boot) из `repairControl` |
+| `final/` | Финальная сборка: фронт + бэкенд вместе (localhost) |
+
+Для проверки fullstack используйте папку **`final/`**.
+
+---
+
+## Как скачать и запустить (для проверяющих)
+
+**Важно:** все команды ниже — в **CMD**, из папки, куда вы скачали/клонировали этот репозиторий.  
+Не запускайте `npm` из `C:\Users\Имя` — там нет `package.json`.
+
+### 1. Скачать проект
+
+**ZIP (без Git):**
+
+1. Откройте: https://github.com/Ciomant/Analytics-and-architecture  
+2. **Code** → **Download ZIP**  
+3. Распакуйте, например в: `C:\Users\Имя\Projects\Analytics-and-architecture`  
+4. Дальше в CMD заходите **в эту папку**.
+
+**Через Git** (скачать Git: https://git-scm.com/download/win):
+
+```bat
+cd /d C:\Users\Имя\Projects
+git clone https://github.com/Ciomant/Analytics-and-architecture.git
+cd Analytics-and-architecture
+```
+
+### 2. Что установить один раз
+
+| Программа | Откуда скачать | Зачем |
 | --- | --- | --- |
-| **Node.js LTS** | запуск сайта | `node -v` |
-| **JDK 21** | запуск API | `java -version` |
-| **Maven** | сборка backend | `mvn -v` |
+| **Node.js LTS** | https://nodejs.org/ | frontend |
+| **JDK 21** | https://adoptium.net/temurin/releases/?version=21 | backend |
+| **Apache Maven** | https://maven.apache.org/download.cgi (Binary zip) | сборка backend |
+| **PostgreSQL 16** | https://www.enterprisedb.com/downloads/postgres-postgresql-downloads | база (рекомендуется) |
 
-PostgreSQL для локального демо: используем профиль **h2** (встроенная БД).
+После установки закройте и снова откройте CMD:
 
-Если Maven не в PATH, можно вызывать так (подставь свой путь):
-
-```text
-C:\Users\...\tools\apache-maven-3.9.9\bin\mvn.cmd
+```bat
+node -v
+java -version
+mvn -v
 ```
 
----
+Если `mvn` не находится — вызывайте полным путём, например:
 
-## Как запустить (каждый раз)
-
-Нужны **два терминала**. Сначала backend, потом frontend.
-
-### Терминал 1 — Backend
-
-```powershell
-cd путь\к\проекту\backend
-mvn -DskipTests spring-boot:run "-Dspring-boot.run.profiles=h2"
+```bat
+C:\Users\Имя\tools\apache-maven-3.9.9\bin\mvn.cmd -v
 ```
 
-Жди строку вроде: `Started RepairControlApplication`.
+**PostgreSQL (один раз):** при установке пароль лучше `postgres`, затем:
 
-Проверка: http://localhost:8080/actuator/health  
-Swagger: http://localhost:8080/swagger-ui.html
+```bat
+"C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -c "CREATE DATABASE repair_control;"
+```
 
-### Терминал 2 — Frontend
+Логин/пароль в проекте: `postgres` / `postgres`, порт `5432`, БД `repair_control`.
 
-```powershell
-cd путь\к\проекту
+### 3. Подготовка (из папки скачанного репозитория)
+
+Подставьте **свой** путь вместо примера:
+
+```bat
+cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final
 npm install
-npm run dev
 ```
 
-Открой в браузере: **http://localhost:5173/**
+Файл `.env` в папке `final` (рядом с `package.json`):
 
-Vite проксирует `/api` → `http://localhost:8080`.  
-В `.env` должно быть `VITE_USE_MOCK=false`.
+```env
+VITE_USE_MOCK=false
+VITE_API_BASE_URL=
+```
 
----
+Если файла нет — скопируйте `.env.example` в `.env`.
 
-## Демо-аккаунты
+Таблицы и демо-данные создаются **сами** при первом запуске backend (Flyway + seed).
 
-| Email | Пароль | Роль |
-| --- | --- | --- |
-| `customer@demo.local` | `Password123` | Заказчик |
-| `executor@demo.local` | `Password123` | Исполнитель |
+### 4. Запуск (каждый раз — два окна CMD)
 
-1. Войди заказчиком → создай объект с датами плана.
-2. На объекте добавь исполнителя (email `executor@demo.local`).
-3. Выйди → войди исполнителем → создай карточку работ, приложи фото/видео, отправь.
+**Окно 1 — Backend**
 
----
-
-## Важно
-- Mock без Java: в `.env` поставьте `VITE_USE_MOCK=true`.
-- Если вчера всё работало, а сегодня логин не идёт — почти всегда **не запущен backend**. Запустите Терминал 1 снова.
-
----
-
-## Вариант с PostgreSQL
-
-```powershell
-cd backend
-docker compose up -d
+```bat
+cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final\backend
 mvn -DskipTests spring-boot:run
 ```
 
-База: `repair_control`, пользователь/пароль: `postgres` / `postgres`.
+Дождитесь: `Started RepairControlApplication`.
+
+- Health: http://localhost:8080/actuator/health  
+- Swagger: http://localhost:8080/swagger-ui.html  
+
+Если порт 8080 занят — backend уже запущен, второе окно не нужно.
+
+**Окно 2 — Frontend**
+
+```bat
+cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final
+npm run dev
+```
+
+Откройте в браузере: **http://localhost:5173/**
+
+Не открывайте `index.html` двойным кликом.
+
+### 5. Без PostgreSQL (профиль H2)
+
+```bat
+cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final\backend
+mvn -DskipTests spring-boot:run "-Dspring-boot.run.profiles=h2"
+```
+
+Frontend — так же из `final`: `npm run dev`.
+
+### 6. Демо-аккаунты
+
+| Email | Пароль |
+| --- | --- |
+| `customer@demo.local` | `Password123` |
+| `executor@demo.local` | `Password123` |
+
+1. Войти заказчиком → создать объект → добавить исполнителя `executor@demo.local`  
+2. Войти исполнителем → создать карточку → начать работу → сдать с фото  
+3. Заказчиком принять / вернуть на доработку → отметить оплату по карточке  
+
+### 7. Тесты
+
+```bat
+cd /d C:\Users\Имя\Projects\Analytics-and-architecture\final\backend
+mvn test
+```
+
+### 8. Частые ошибки
+
+| Ошибка | Что сделать |
+| --- | --- |
+| `Could not read package.json` | Вы не в папке `final`. Сделайте `cd /d` в папку скачанного репозитория, затем в `final` |
+| `Port 8080 was already in use` | Backend уже запущен |
+| `Failed to fetch` / не логинится | Сначала backend, потом frontend |
+| `mvn` / `java` / `node` не найдены | Не установлены или CMD не перезапущен |
 
 ---
 
+## Структура репозитория
 
-## Экраны
-
-- `#/login`
-- `#/objects`
-- `#/objects/new`
-- `#/objects/:id`
-- `#/objects/:id/members`
-- `#/objects/:id/work-items/new`
-- `#/objects/:id/work-items/:id`
+```text
+docs/          — аналитика и архитектура
+openapi/       — API-контракт
+frontend/      — вариант 1: фронт с mock
+backend/       — вариант 2: бэкенд
+final/         — вариант 3: финальный fullstack ← запуск отсюда
+README.md
+```
 
 ## Исходный документ
 
@@ -141,3 +210,13 @@ Files: `./uploads`.
 В MVP входят объекты, участники, карточки работ, сдача фотографиями, комментарии, история статусов, финансовые агрегаты, авторизация, RBAC, миграции, seed и localhost-развёртывание.
 
 Не входят самостоятельная регистрация, сброс пароля, удаление/архивирование/восстановление, обязательное видео, realtime-чат и production-ready масштабирование.
+
+## Экраны
+
+- `#/login`
+- `#/objects`
+- `#/objects/new`
+- `#/objects/:id`
+- `#/objects/:id/members`
+- `#/objects/:id/work-items/new`
+- `#/objects/:id/work-items/:id`

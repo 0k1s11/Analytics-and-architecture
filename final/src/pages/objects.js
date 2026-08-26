@@ -22,13 +22,13 @@ export async function renderObjectsPage(query = {}) {
         location.hash = '#/objects';
       },
     }),
-    button(ROLE_LABEL.CUSTOMER, {
+    button('Я заказчик', {
       variant: roleFilter === ROLE.CUSTOMER ? 'primary' : 'ghost',
       onClick: () => {
         location.hash = '#/objects?role=CUSTOMER';
       },
     }),
-    button(ROLE_LABEL.EXECUTOR, {
+    button('Я исполнитель', {
       variant: roleFilter === ROLE.EXECUTOR ? 'primary' : 'ghost',
       onClick: () => {
         location.hash = '#/objects?role=EXECUTOR';
