@@ -1,48 +1,116 @@
 # Ремонт под контролем
 
-Документация проекта разложена по назначению из исходного файла `Аналитика и архитектура.docx`.
+Локальный fullstack MVP: **frontend (Vite + vanilla JS)** + **backend (Java 21 / Spring Boot)**.
 
-## Код MVP (3 варианта)
+- Frontend: корень репозитория
+- Backend: папка `backend/`
 
-| Папка | Что внутри |
-| --- | --- |
-| `frontend/` | Фронтенд (Vite + vanilla JS) с mock API — исходный вариант UI |
-| `backend/` | Бэкенд (Java 21 / Spring Boot) из `repairControl` |
-| `final/` | Финальная сборка: фронт + бэкенд вместе (localhost) |
+---
 
-### Быстрый старт финального варианта
+## Что нужно установить один раз
 
-```bash
-cd final
+| Программа | Зачем | Как проверить |
+| --- | --- | --- |
+| **Node.js LTS** | запуск сайта | `node -v` |
+| **JDK 21** | запуск API | `java -version` |
+| **Maven** | сборка backend | `mvn -v` |
+
+PostgreSQL **не обязателен** для локального демо: используем профиль **h2** (встроенная БД).
+
+Если Maven не в PATH, можно вызывать так (подставь свой путь):
+
+```text
+C:\Users\...\tools\apache-maven-3.9.9\bin\mvn.cmd
+```
+
+---
+
+## Как запустить (каждый раз)
+
+Нужны **два терминала**. Сначала backend, потом frontend.
+
+### Терминал 1 — Backend
+
+```powershell
+cd путь\к\проекту\backend
+mvn -DskipTests spring-boot:run "-Dspring-boot.run.profiles=h2"
+```
+
+Жди строку вроде: `Started RepairControlApplication`.
+
+Проверка: http://localhost:8080/actuator/health  
+Swagger: http://localhost:8080/swagger-ui.html
+
+### Терминал 2 — Frontend
+
+```powershell
+cd путь\к\проекту
 npm install
 npm run dev
 ```
 
-Backend (из `final/backend` или `backend/`):
+Открой в браузере: **http://127.0.0.1:5173/**
 
-```bash
+Vite проксирует `/api` → `http://localhost:8080`.  
+В `.env` должно быть `VITE_USE_MOCK=false`.
+
+---
+
+## Демо-аккаунты
+
+| Email | Пароль | Роль |
+| --- | --- | --- |
+| `customer@demo.local` | `Password123` | Заказчик |
+| `executor@demo.local` | `Password123` | Исполнитель |
+
+1. Войди заказчиком → создай объект с датами плана.
+2. На объекте добавь исполнителя (email `executor@demo.local`).
+3. Выйди → войди исполнителем → создай карточку работ, приложи фото/видео, отправь.
+
+---
+
+## Важно
+
+- **Не открывай `index.html` / `open.html` двойным кликом**, если нужен живой backend — используй `npm run dev`.
+- `open.html` — офлайн-сборка (после `npm run build`), удобна только с mock.
+- Mock без Java: в `.env` поставь `VITE_USE_MOCK=true`.
+- Если вчера всё работало, а сегодня логин не идёт — почти всегда **не запущен backend**. Запусти Терминал 1 снова.
+
+---
+
+## Вариант с PostgreSQL (не обязательно)
+
+```powershell
 cd backend
-# нужен JDK 21+ ; для быстрого старта без PostgreSQL:
-mvn spring-boot:run -Dspring-boot.run.profiles=h2
+docker compose up -d
+mvn -DskipTests spring-boot:run
 ```
 
-Сайт: http://localhost:5173  
+База: `repair_control`, пользователь/пароль: `postgres` / `postgres`.
 
-Демо-аккаунты:
+---
 
-- `customer@demo.local` / `Password123`
-- `executor@demo.local` / `Password123`
+## Частые ошибки
 
-## Структура репозитория
+| Симптом | Что сделать |
+| --- | --- |
+| `Failed to fetch` / «Не удалось выполнить вход» | Запущен ли backend на 8080? |
+| Белый экран | Открывай через `npm run dev`, не `file://` |
+| Порт 5173 занят | Vite подскажет другой порт (например 5174) |
+| Порт 8080 занят | Закрой старый Java-процесс или смени порт |
+| `mvn` / `java` не найдена | Установи JDK 21 + Maven, переоткрой терминал |
 
-```text
-docs/          — аналитика и архитектура
-openapi/       — API-контракт
-frontend/      — вариант 1: фронт с mock
-backend/       — вариант 2: бэкенд
-final/         — вариант 3: финальный fullstack
-README.md
-```
+---
+
+## Экраны
+
+- `#/login`
+- `#/objects`
+- `#/objects/new`
+- `#/objects/:id`
+- `#/objects/:id/members`
+- `#/objects/:id/work-items/new`
+- `#/objects/:id/work-items/:id`
 
 ## Исходный документ
 
