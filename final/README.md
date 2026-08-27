@@ -1,69 +1,72 @@
-﻿# Ремонт под контролем — final (fullstack)
+# Ремонт под контролем
 
-Финальная сборка: frontend + backend в одной папке.
+Локальный fullstack MVP: **frontend (Vite + vanilla JS)** + **backend (Java 21 / Spring Boot)**.
 
-**Все команды — в CMD из этой папки** (или `backend` внутри неё), куда вы скачали репозиторий.
+## Структура
 
-Репозиторий: https://github.com/Ciomant/Analytics-and-architecture  
-Полная инструкция: корневой [`README.md`](../README.md)
-
----
-
-## Установка один раз
-
-Скачать:
-
-- Node.js LTS — https://nodejs.org/
-- JDK 21 — https://adoptium.net/temurin/releases/?version=21
-- Maven — https://maven.apache.org/download.cgi
-- PostgreSQL 16 — https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
-
-Создать БД:
-
-```bat
-"C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -c "CREATE DATABASE repair_control;"
+```text
+frontend → корень репозитория (этот README)
+backend/ → Spring Boot API из repairControl.zip
 ```
 
-Из папки `final`:
+## Как запустить вместе (localhost)
 
-```bat
-cd /d C:\путь\к\Analytics-and-architecture\final
+### 1. База данных
+
+Нужен PostgreSQL 16. Самый простой путь — Docker из папки backend:
+
+```bash
+cd backend
+docker compose up -d
+```
+
+База: `repair_control`, пользователь/пароль: `postgres` / `postgres`.
+
+### 2. Backend
+
+В IntelliJ: **Open** → папка `backend` → запустить `RepairControlApplication`.
+
+Или из терминала (нужен JDK 21 + Maven):
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+Проверка: http://localhost:8080/actuator/health  
+Swagger: http://localhost:8080/swagger-ui.html
+
+### 3. Frontend
+
+```bash
 npm install
-```
-
-В `.env`: `VITE_USE_MOCK=false`
-
----
-
-## Запуск (два окна CMD)
-
-### Backend
-
-```bat
-cd /d C:\путь\к\Analytics-and-architecture\final\backend
-mvn -DskipTests spring-boot:run
-```
-
-Без Postgres:
-
-```bat
-mvn -DskipTests spring-boot:run "-Dspring-boot.run.profiles=h2"
-```
-
-### Frontend
-
-```bat
-cd /d C:\путь\к\Analytics-and-architecture\final
 npm run dev
 ```
 
-Сайт: **http://localhost:5173/**
+Открой http://localhost:5173  
 
----
+Vite проксирует `/api` → `http://localhost:8080`.  
+В `.env` стоит `VITE_USE_MOCK=false` (живой backend).
 
-## Демо-аккаунты
+### Демо-аккаунты
 
-| Email | Пароль |
-| --- | --- |
-| `customer@demo.local` | `Password123` |
-| `executor@demo.local` | `Password123` |
+| Email | Пароль | Роль |
+| --- | --- | --- |
+| `customer@demo.local` | `Password123` | Заказчик |
+| `executor@demo.local` | `Password123` | Исполнитель |
+
+## Важно
+
+- **Не открывай `index.html` / `open.html` двойным кликом**, если нужен живой backend: браузер не пустит запросы на API. Используй `npm run dev`.
+- `open.html` — офлайн-сборка (после `npm run build`), удобна только с mock.
+- Чтобы снова включить mock без Java: в `.env` поставь `VITE_USE_MOCK=true`.
+
+## Экраны
+
+- `#/login`
+- `#/objects`
+- `#/objects/new`
+- `#/objects/:id`
+- `#/objects/:id/members`
+- `#/objects/:id/work-items/new`
+- `#/objects/:id/work-items/:id`
