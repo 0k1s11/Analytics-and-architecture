@@ -190,7 +190,7 @@ public class WorkCardService {
             if (photo == null || photo.isEmpty()) {
                 continue;
             }
-            FileStorageService.StoredFile stored = files.storePhoto(photo);
+            FileStorageService.StoredFile stored = storeSubmissionPhoto(photo);
             MediaAttachment attachment = new MediaAttachment();
             attachment.setSubmission(submission);
             attachment.setFileName(stored.originalName());
@@ -255,6 +255,17 @@ public class WorkCardService {
         event.setNewStatus(to);
         event.setComment(comment);
         statusEvents.save(event);
+    }
+
+    private FileStorageService.StoredFile storeSubmissionPhoto(MultipartFile photo) {
+        try {
+            return files.storePhoto(photo);
+        } catch (ApiException ex) {
+            if (ex.getStatus() == HttpStatus.UNSUPPORTED_MEDIA_TYPE) {
+                throw new ApiException("VALIDATION_ERROR", ex.getMessage(), HttpStatus.BAD_REQUEST);
+            }
+            throw ex;
+        }
     }
 
     private void requireAssignee(WorkCard card, Long userId) {
